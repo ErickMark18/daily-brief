@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+
+# Secrets & tokens
+credentials.json
+token.pickle
+config.local.yaml
+
+# Cache
+brief_cache.db
+
+# Virtual env
+.venv/
+venv/
+.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

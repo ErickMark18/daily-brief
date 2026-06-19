@@ -1,0 +1,54 @@
+# Daily Brief configuration
+# Copy this to config.local.yaml and fill in your values
+
+services:
+  gmail: true
+  calendar: true
+  tasks: true
+  chat: false       # requires Google Workspace account
+
+# Google API OAuth2 credentials file path
+# Obtain it from https://console.cloud.google.com/apis/credentials
+credentials_file: "credentials.json"
+
+# Tokens are stored here after first auth (gitignore this)
+token_file: "token.pickle"
+
+# Time window for fetching items
+gmail:
+  days_back: 2                  # how many days back to scan unread emails
+  max_results: 20               # max emails to fetch per run
+  vip_senders: []               # list of email addresses that get priority
+  skip_labels:                  # Gmail labels to ignore
+    - CATEGORY_PROMOTIONS
+    - CATEGORY_SOCIAL
+  skip_patterns:                # subject/body patterns to skip
+    - "newsletter"
+    - "unsubscribe"
+
+calendar:
+  look_ahead_days_start: 0      # 0 = today
+  look_ahead_days_end: 7        # show events up to 7 days ahead
+  highlight_conflicts: true     # warn about overlapping events
+  working_hours_start: "09:00"
+  working_hours_end: "18:00"
+
+tasks:
+  max_results: 20
+  include_overdue: true         # show tasks past their due date
+
+chat:
+  days_back: 1                  # how many days back for mentions
+  max_results: 20
+
+# Output preferences
+output:
+  style: "auto"                 # auto | plain | minimal
+  group_by: "service"           # service | priority
+  show_empty_sections: false
+  day_split: true               # split items into "Ayer" / "Hoy" subgroups
+
+# Cache settings
+cache:
+  db_file: "brief_cache.db"     # SQLite file to store seen item IDs
+  max_age_days: 7               # auto-clean entries older than this

@@ -1,0 +1,23 @@
+[project]
+name = "daily-brief"
+version = "0.1.0"
+description = "CLI daily briefing — Gmail, Calendar, Tasks, and Chat consolidated in your terminal"
+requires-python = ">=3.9"
+dependencies = [
+    "google-api-python-client>=2.0.0",
+    "google-auth-oauthlib>=1.0.0",
+    "click>=8.0.0",
+    "rich>=13.0.0",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+daily-brief = "daily_brief.main:cli"
+
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+packages = ["daily_brief", "daily_brief.adapters"]
