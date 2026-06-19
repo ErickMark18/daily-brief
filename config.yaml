@@ -43,12 +43,20 @@ chat:
 
 # Output preferences
 output:
-  style: "auto"                 # auto | plain | minimal
+  style: "auto"                 # auto | plain | minimal | standup
   group_by: "service"           # service | priority
   show_empty_sections: false
   day_split: true               # split items into "Ayer" / "Hoy" subgroups
+  notify: false                 # send macOS notification on urgent items
 
 # Cache settings
 cache:
   db_file: "brief_cache.db"     # SQLite file to store seen item IDs
   max_age_days: 7               # auto-clean entries older than this
+
+# LLM summary (optional)
+# llm:
+#   provider: "ollama"          # ollama | openai
+#   model: "mistral"            # or llama3, gpt-4o-mini, etc.
+#   base_url: "http://localhost:11434"   # Ollama default
+#   api_key: ""                 # only needed for openai

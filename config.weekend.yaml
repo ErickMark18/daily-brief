@@ -1,0 +1,13 @@
+# Perfil de fin de semana — solo urgente, sin trabajo
+services:
+  gmail: true
+  calendar: true
+  tasks: true
+  chat: true
+
+gmail:
+  days_back: 3
+
+output:
+  style: "minimal"
+  day_split: false

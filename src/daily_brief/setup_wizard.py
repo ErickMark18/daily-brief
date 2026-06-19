@@ -62,13 +62,9 @@ LAUNCHD_TEMPLATE = """\
     <string>com.dailybrief.brief</string>
     <key>ProgramArguments</key>
     <array>
-        <string>{venv_bin}/daily-brief</string>
-        <string>--config</string>
-        <string>{config_path}</string>
-        <string>brief</string>
+        <string>/bin/bash</string>
+        <string>{wrapper_script}</string>
     </array>
-    <key>WorkingDirectory</key>
-    <string>{project_dir}</string>
     <key>RunAtLoad</key>
     <false/>
     <key>StartCalendarInterval</key>
@@ -82,15 +78,14 @@ LAUNCHD_TEMPLATE = """\
     <string>{log_dir}/daily-brief.out.log</string>
     <key>StandardErrorPath</key>
     <string>{log_dir}/daily-brief.err.log</string>
-    <key>EnvironmentVariables</key>
-    <dict>
-        <key>PATH</key>
-        <string>/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:{venv_bin}</string>
-        <key>HOME</key>
-        <string>{home}</string>
-    </dict>
 </dict>
 </plist>
+"""
+
+WRAPPER_TEMPLATE = """\
+#!/bin/bash
+export PATH="{venv_bin}:$PATH"
+exec {venv_bin}/daily-brief --config "{config_path}" brief
 """
 
 
@@ -101,9 +96,8 @@ def run(project_dir: Path) -> None:
 
     _step_google_cloud(project_dir)
     _step_credentials(project_dir)
-    _step_services()
     _step_config(project_dir)
-    _step_install()
+    _step_authenticate(project_dir)
     _step_autostart(project_dir)
 
 
@@ -165,10 +159,9 @@ def _step_credentials(project_dir: Path) -> None:
     input()
 
 
-def _step_services() -> None:
+def _step_config(project_dir: Path) -> None:
     click.echo()
-    click.echo(click.style("Paso 3/6: Seleccionar servicios", bold=True))
-    click.echo()
+    click.echo(click.style("Paso 3/5: Configurar servicios", bold=True))
 
     services: dict[str, bool] = {
         "gmail":    click.confirm("  ¿Activar Gmail?", default=True),
@@ -177,33 +170,19 @@ def _step_services() -> None:
         "chat":     click.confirm("  ¿Activar Google Chat? (requiere Workspace)", default=False),
     }
 
-    if services["gmail"]:
-        vip = click.prompt("  Remitentes VIP (email, separados por coma)", default="", show_default=False)
-        services["vip_senders"] = [e.strip() for e in vip.split(",") if e.strip()]
-
-    click.echo()
-    click.echo(f"  Servicios: {', '.join(k for k, v in services.items() if v) or 'ninguno'}")
-
-    _services_state = services
-
-
-def _step_config(project_dir: Path) -> None:
-    click.echo()
-    click.echo(click.style("Paso 4/6: Generar configuración", bold=True))
+    vip = click.prompt("  Remitentes VIP (email, separados por coma)", default="", show_default=False)
+    work_start = click.prompt("  Inicio jornada laboral", default="09:00")
+    work_end = click.prompt("  Fin jornada laboral", default="18:00")
 
     local_path = project_dir / "config.local.yaml"
     if local_path.exists():
-        if not click.confirm("  config.local.yaml ya existe. ¿Sobrescribir?"):
+        if not click.confirm(f"\n  {local_path.name} ya existe. ¿Sobrescribir?"):
             click.echo("  Saltado.")
             return
 
     config = yaml.safe_load(CONFIG_TEMPLATE)
-
-    vip = click.prompt("  Remitentes VIP (email, separados por coma)", default="", show_default=False)
+    config["services"] = services
     config["gmail"]["vip_senders"] = [e.strip() for e in vip.split(",") if e.strip()]
-
-    work_start = click.prompt("  Inicio jornada laboral", default="09:00")
-    work_end = click.prompt("  Fin jornada laboral", default="18:00")
     config["calendar"]["working_hours_start"] = work_start
     config["calendar"]["working_hours_end"] = work_end
 
@@ -212,46 +191,67 @@ def _step_config(project_dir: Path) -> None:
     click.echo(f"  ✓ Guardado en {local_path}")
 
 
-def _step_install() -> None:
+def _step_authenticate(project_dir: Path) -> None:
     click.echo()
-    click.echo(click.style("Paso 5/6: Probar autenticación", bold=True))
+    click.echo(click.style("Paso 4/5: Autenticación con Google", bold=True))
 
-    if not click.confirm("  ¿Probar la conexión con Google?"):
-        click.echo("  Saltado. Puedes probar con 'daily-brief brief' más tarde.")
+    if not click.confirm("  ¿Autorizar acceso a tu cuenta Google ahora?"):
+        click.echo("  Saltado. Ejecuta 'daily-brief brief' cuando quieras.")
         return
+
+    creds_file = str(project_dir / "credentials.json")
+    token_file = str(project_dir / "token.pickle")
 
     try:
         from daily_brief.google_auth import get_credentials
-        creds = get_credentials()
-        click.echo(f"  ✓ Autenticado — token guardado para futuras ejecuciones")
+        get_credentials(creds_file, token_file)
+        click.echo("  ✓ Autenticado — token guardado para futuras ejecuciones")
     except FileNotFoundError:
-        click.echo("  ✗ No se encontró credentials.json. Colócalo y prueba con 'daily-brief brief'")
+        click.echo(f"  ✗ No se encontró {creds_file}")
+        click.echo("    Coloca el credentials.json y ejecuta 'daily-brief brief'")
     except Exception as exc:
         click.echo(f"  ✗ Error: {exc}")
+
+    # Test run
+    if click.confirm("  ¿Probar un briefing ahora?"):
+        import subprocess
+        subprocess.run([
+            str(project_dir / ".venv" / "bin" / "daily-brief"),
+            "--config", str(project_dir / "config.yaml"),
+            "brief",
+        ])
 
 
 def _step_autostart(project_dir: Path) -> None:
     click.echo()
-    click.echo(click.style("Paso 6/6: Arranque automático (macOS)", bold=True))
+    click.echo(click.style("Paso 5/5: Arranque automático (macOS)", bold=True))
 
     if sys.platform != "darwin":
         click.echo("  Solo disponible en macOS. Para Linux usa cron/systemd.")
         return
 
     if not click.confirm("  ¿Ejecutar el briefing cada día a las 8:00 AM?"):
-        click.echo("  Saltado. Puedes configurarlo después manualmente.")
+        click.echo("  Saltado.")
+        click.echo("  Para ejecutarlo manualmente, escribe: brief")
         return
 
-    venv_bin = Path(sys.executable).parent
+    venv_bin = project_dir / ".venv" / "bin"
+    config_path = project_dir / "config.yaml"
     log_dir = project_dir / "logs"
     log_dir.mkdir(exist_ok=True)
 
-    plist_content = LAUNCHD_TEMPLATE.format(
+    wrapper_path = project_dir / "run_brief.sh"
+    wrapper_content = WRAPPER_TEMPLATE.format(
         venv_bin=str(venv_bin),
-        config_path=str(project_dir / "config.yaml"),
-        project_dir=str(project_dir),
+        config_path=str(config_path),
+    )
+    with open(wrapper_path, "w") as f:
+        f.write(wrapper_content)
+    wrapper_path.chmod(0o755)
+
+    plist_content = LAUNCHD_TEMPLATE.format(
+        wrapper_script=str(wrapper_path),
         log_dir=str(log_dir),
-        home=str(Path.home()),
     )
 
     plist_path = Path.home() / "Library" / "LaunchAgents" / "com.dailybrief.brief.plist"
@@ -260,13 +260,12 @@ def _step_autostart(project_dir: Path) -> None:
         f.write(plist_content)
 
     click.echo(f"  ✓ Creado: {plist_path}")
+    click.echo(f"  ✓ Script: {wrapper_path}")
     click.echo()
-    click.echo("  Para cargarlo ahora:")
+    click.echo("  Para activarlo ahora:")
     click.echo(f"    launchctl load {plist_path}")
     click.echo()
-    click.echo("  Para gestionarlo:")
-    click.echo(f"    launchctl start com.dailybrief.brief")
-    click.echo(f"    launchctl stop com.dailybrief.brief")
+    click.echo("  Para desactivarlo:")
     click.echo(f"    launchctl unload {plist_path}")
     click.echo()
     click.echo(f"  Logs en: {log_dir}")

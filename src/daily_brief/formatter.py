@@ -11,14 +11,19 @@ from daily_brief.models import BriefItem
 PRIORITY_COLORS = {"high": "red", "medium": "yellow", "low": "dim"}
 
 
-def render(summary: DailySummary, style: str = "auto") -> None:
+def render(summary: DailySummary, style: str = "auto",
+           llm_summary: str | None = None) -> None:
     console = Console()
+
+    if style == "standup":
+        _render_standup(console, summary)
+        return
 
     if style == "minimal":
         _render_minimal(console, summary)
         return
 
-    _render_header(console, summary)
+    _render_header(console, summary, llm_summary)
 
     if style == "plain":
         _render_plain_sections(console, summary)
@@ -31,7 +36,8 @@ def render(summary: DailySummary, style: str = "auto") -> None:
         _render_footer(console, summary)
 
 
-def _render_header(console: Console, summary: DailySummary) -> None:
+def _render_header(console: Console, summary: DailySummary,
+                   llm_summary: str | None = None) -> None:
     date_str = summary.date
 
     if summary.total == 0:
@@ -41,13 +47,13 @@ def _render_header(console: Console, summary: DailySummary) -> None:
     else:
         status = f"[yellow]{summary.total} pendiente(s)[/yellow]"
 
+    body = f"[bold cyan]Daily Brief[/bold cyan] — {date_str}\n{status}"
+
+    if llm_summary and summary.total > 0:
+        body += f"\n\n[dim italic]{llm_summary}[/dim italic]"
+
     console.print()
-    console.print(
-        Panel.fit(
-            f"[bold cyan]Daily Brief[/bold cyan] — {date_str}\n{status}",
-            border_style="cyan",
-        )
-    )
+    console.print(Panel.fit(body, border_style="cyan"))
 
 
 def _render_rich_sections(console: Console, summary: DailySummary) -> None:
@@ -97,6 +103,56 @@ def _render_minimal(console: Console, summary: DailySummary) -> None:
         console.print(f"  • [red]{item.title}[/red] — [dim]{item.subtitle}[/dim]")
 
 
+def _render_standup(console: Console, summary: DailySummary) -> None:
+    """Render in daily standup format: Ayer / Hoy / Bloqueos."""
+    console.print()
+    console.print(Panel.fit(
+        f"[bold cyan]Daily Standup[/bold cyan] — {summary.date}",
+        border_style="cyan",
+    ))
+
+    all_items = _all_items(summary)
+    if not all_items:
+        console.print("\n[dim]✓ Nada que reportar.[/dim]")
+        return
+
+    from daily_brief.aggregator import day_label
+
+    ayer: list[BriefItem] = []
+    hoy: list[BriefItem] = []
+    for item in all_items:
+        dl = day_label(item.timestamp)
+        if dl == "Ayer":
+            ayer.append(item)
+        elif dl == "Hoy":
+            hoy.append(item)
+
+    bloqueos = [i for i in all_items if i.priority == "high"]
+
+    _standup_block(console, "📋 Ayer", ayer)
+    _standup_block(console, "🎯 Hoy", hoy)
+    _standup_block(console, "⚠️  Bloqueos", bloqueos, "red")
+
+    console.print()
+
+
+def _standup_block(console: Console, title: str, items: list[BriefItem],
+                   color: str = "white") -> None:
+    console.print(f"\n[bold {color}]{title}[/bold {color}]")
+    if not items:
+        console.print(f"  [dim]Nada destacable.[/dim]")
+        return
+    for item in items:
+        source_icon = {
+            "gmail": "📬", "calendar": "📅",
+            "tasks": "✅", "chat": "💬",
+        }.get(item.source, "•")
+        line = f"  {source_icon} {item.title}"
+        if item.subtitle:
+            line += f"  [dim]— {item.subtitle}[/dim]"
+        console.print(line)
+
+
 def _render_footer(console: Console, summary: DailySummary) -> None:
     console.print(
         f"\n[dim]━ {summary.total} items  ·  {summary.slice_title}[/dim]"
@@ -105,6 +161,40 @@ def _render_footer(console: Console, summary: DailySummary) -> None:
 
 def _priority_icon(priority: str) -> str:
     return {"high": "[red]●[/red]", "medium": "[yellow]●[/yellow]", "low": "[dim]○[/dim]"}.get(priority, "·")
+
+
+def render_markdown(summary: DailySummary) -> str:
+    """Render briefing as Markdown for export to Obsidian, Notion, etc."""
+    lines: list[str] = []
+
+    lines.append(f"# Daily Brief — {summary.date}")
+    lines.append("")
+
+    if summary.total == 0:
+        lines.append("*✓ Nada pendiente. Buen día.*")
+        return "\n".join(lines)
+
+    if summary.urgent > 0:
+        lines.append(f"**⚡ {summary.urgent} urgente(s) — {summary.total} total**")
+        lines.append("")
+
+    for section_name, items in summary.sections.items():
+        if not items:
+            continue
+        lines.append(f"## {section_name}")
+        lines.append("")
+        for item in items:
+            prefix = {"high": "🔴", "medium": "🟡", "low": "⚪"}.get(item.priority, "•")
+            lines.append(f"- {prefix} **{item.title}**")
+            if item.subtitle:
+                lines.append(f"  *{item.subtitle}*")
+            if item.link:
+                lines.append(f"  [{item.link}]({item.link})")
+        lines.append("")
+
+    lines.append(f"---")
+    lines.append(f"*{summary.total} items — {summary.slice_title}*")
+    return "\n".join(lines)
 
 
 def _all_items(summary: DailySummary) -> list[BriefItem]:

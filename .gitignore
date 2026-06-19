@@ -1,24 +1,46 @@
+# Python bytecode
 __pycache__/
-*.pyc
+*.py[cod]
 *.egg-info/
+*.egg
 dist/
 build/
+.pytest_cache/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
 
 # Secrets & tokens
 credentials.json
 token.pickle
 config.local.yaml
+config.*.local.yaml
 
-# Cache
+# Cache / logs
 brief_cache.db
+brief_cache.*.db
+logs/
+run_brief.sh
 
 # Virtual env
 .venv/
 venv/
 .env
+.venv.bak/
+pip-wheel-metadata/
 
 # IDE
 .idea/
 .vscode/
 *.swp
 *.swo
+*.sublime-workspace
+
+# Docs / social
+LINKEDIN_POSTS.md
+
+# OS
+Thumbs.db
