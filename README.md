@@ -6,7 +6,7 @@ Incluye resumen LLM (Ollama/OpenAI), notificaciones macOS, modo standup, exporta
 ```
 ╭──────────────────────────────────────────────────────────────────╮
 │ Daily Brief — Friday 19 de June                                  │
-│ ⚡ 4 urgente(s)                                                  │
+│ ⚡ 4 urgente(s)                                                   │
 │                                                                  │
 │ Correo urgente de jefa pidiendo presupuesto Q3. Tienes demo a    │
 │ las 16:00 y 1:1 a las 10:00. El endpoint de auth sigue vencido.  │
