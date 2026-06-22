@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 
 from google.oauth2.credentials import Credentials
 
@@ -25,3 +26,12 @@ class BaseAdapter(ABC):
     @abstractmethod
     def service_name(self) -> str:
         ...
+
+    @contextmanager
+    def _service(self, api_name: str, version: str):
+        from googleapiclient.discovery import build
+        service = build(api_name, version, credentials=self.credentials, cache_discovery=False)
+        try:
+            yield service
+        finally:
+            service.close()

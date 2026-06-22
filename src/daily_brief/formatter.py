@@ -146,6 +146,7 @@ def _standup_block(console: Console, title: str, items: list[BriefItem],
         source_icon = {
             "gmail": "📬", "calendar": "📅",
             "tasks": "✅", "chat": "💬",
+            "note": "📝",
         }.get(item.source, "•")
         line = f"  {source_icon} {item.title}"
         if item.subtitle:

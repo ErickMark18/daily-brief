@@ -1,3 +1,5 @@
+from datetime import date, datetime, timedelta, timezone
+
 from daily_brief.aggregator import aggregate, day_label
 
 
@@ -16,7 +18,15 @@ class TestDayLabel:
         assert day_label("") == ""
 
     def test_email_date_format(self):
-        assert day_label("Thu, 18 Jun 2026 14:22:00 +0000") in ("Ayer", "Hoy", "")
+        dt = datetime(2026, 6, 18, 14, 22, 0, tzinfo=timezone.utc)
+        today = date.today()
+        if dt.astimezone().date() == today:
+            expected = "Hoy"
+        elif dt.astimezone().date() == today - timedelta(days=1):
+            expected = "Ayer"
+        else:
+            expected = "18/06"
+        assert day_label("Thu, 18 Jun 2026 14:22:00 +0000") == expected
 
 
 class TestAggregate:

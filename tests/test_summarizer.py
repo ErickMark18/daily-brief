@@ -18,4 +18,4 @@ class TestSummarizer:
     def test_build_items_text_includes_priorities(self):
         items = [BriefItem(source="gmail", title="Test", priority="high")]
         text = _build_items_text(items)
-        assert "HIGH" in text
+        assert "URGENTE" in text

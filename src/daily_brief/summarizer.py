@@ -9,19 +9,24 @@ from daily_brief.aggregator import DailySummary
 from daily_brief.models import BriefItem
 
 PROMPT_TEMPLATE = """\
-Eres un asistente que genera un resumen diario ejecutivo. Resume en 3-6 líneas, 
-en español directo, cubriendo solo lo que haya:
+Eres un asistente ejecutivo. Tu trabajo es leer los datos del día {today} y 
+escribir un resumen de 3-6 líneas en español, directo y útil. NO inventes nada 
+que no esté en los datos.
 
-- Correos que requieren acción urgente
-- Eventos clave de la agenda
-- Tareas vencidas o para hoy
-- Menciones en chat que necesitan respuesta
+Los datos vienen de las cuentas Google del usuario y están organizados así:
+  📬 = Correos (Gmail)  |  📅 = Eventos (Calendar)
+  ✅ = Tareas (Tasks)    |  💬 = Mensajes (Chat)
 
-No menciones secciones vacías. Sé concreto con nombres y horas.
-NO uses formato markdown, solo texto plano.
-NO empieces con frases como "Aquí está el resumen" o "Resumen del día".
+REGLAS:
+1. Solo habla de lo que aparece en los datos. Si no hay nada de una categoría, no la menciones.
+2. Prioriza lo urgente (HIGH) > medio (MEDIUM) > bajo (LOW).
+3. Menciona nombres de personas, horas y fechas clave si aparecen.
+4. Agrupa por tema si hay relación (ej. "tienes 3 correos de X sobre Y").
+5. Escribe en tono directo, como si le hablaras a tu jefe en 30 segundos.
+6. NO uses formato markdown, negritas, bullets ni asteriscos.
+7. NO empieces con "Aquí está", "Resumen del día" ni frases introductorias.
 
-Datos del día:
+Datos:
 {items_text}
 
 Resumen:"""
@@ -53,15 +58,20 @@ def _flatten(summary: DailySummary) -> list[BriefItem]:
 
 
 def _build_items_text(items: list[BriefItem]) -> str:
+    source_names = {
+        "gmail": "📬 Correo", "calendar": "📅 Evento",
+        "tasks": "✅ Tarea", "chat": "💬 Chat",
+        "note": "📝 Nota",
+    }
     lines: list[str] = []
     for item in items:
-        source_icon = {
-            "gmail": "📬", "calendar": "📅",
-            "tasks": "✅", "chat": "💬",
-        }.get(item.source, "•")
-        lines.append(f"{source_icon} [{item.priority.upper()}] {item.title}")
+        src = source_names.get(item.source, item.source)
+        priority_text = {"high": "URGENTE", "medium": "Normal", "low": "Baja"}.get(item.priority, item.priority)
+        line = f"[{priority_text}] {src}: {item.title}"
         if item.subtitle:
-            lines.append(f"   {item.subtitle}")
+            subtitle_clean = item.subtitle.replace("\n", " ").strip()
+            line += f" — {subtitle_clean}"
+        lines.append(line)
     return "\n".join(lines)
 
 
@@ -69,7 +79,8 @@ def _call_ollama(items_text: str, cfg: dict) -> str:
     model = cfg.get("model", "mistral")
     base_url = cfg.get("base_url", "http://localhost:11434")
 
-    prompt = PROMPT_TEMPLATE.format(items_text=items_text)
+    today = datetime.now().strftime("%d/%m/%Y")
+    prompt = PROMPT_TEMPLATE.format(today=today, items_text=items_text)
 
     data = json.dumps({
         "model": model,
@@ -99,7 +110,8 @@ def _call_openai(items_text: str, cfg: dict) -> str:
     if not api_key:
         return "[OpenAI: falta api_key en config]"
 
-    prompt = PROMPT_TEMPLATE.format(items_text=items_text)
+    today = datetime.now().strftime("%d/%m/%Y")
+    prompt = PROMPT_TEMPLATE.format(today=today, items_text=items_text)
 
     data = json.dumps({
         "model": model,

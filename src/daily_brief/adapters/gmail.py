@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
 
 from daily_brief.adapters.base import BaseAdapter
 from daily_brief.models import BriefItem
@@ -27,51 +26,49 @@ class GmailAdapter(BaseAdapter):
         self.max_results = self.gmail_config.get("max_results", 20)
 
     def fetch(self) -> list[BriefItem]:
-        service = build("gmail", "v1", credentials=self.credentials, cache_discovery=False)
+        with self._service("gmail", "v1") as service:
+            date_filter = (datetime.now(timezone.utc) - timedelta(days=self.days_back)).strftime("%Y/%m/%d")
+            query = f"is:unread after:{date_filter}"
+            for label in self.skip_labels:
+                query += f" -label:{label}"
 
-        date_filter = (datetime.utcnow() - timedelta(days=self.days_back)).strftime("%Y/%m/%d")
-        query = f"is:unread after:{date_filter}"
-        for label in self.skip_labels:
-            query += f" -label:{label}"
-
-        results = service.users().messages().list(
-            userId="me", q=query, maxResults=self.max_results,
-        ).execute()
-
-        messages = results.get("messages", [])
-        items: list[BriefItem] = []
-
-        for msg in messages:
-            detail = service.users().messages().get(
-                userId="me", id=msg["id"], format="metadata",
-                metadataHeaders=["From", "Subject", "Date"],
+            results = service.users().messages().list(
+                userId="me", q=query, maxResults=self.max_results,
             ).execute()
 
-            headers = {
-                h["name"].lower(): h["value"]
-                for h in detail.get("payload", {}).get("headers", [])
-            }
-            subject = headers.get("subject", "(sin asunto)")
-            sender = headers.get("from", "desconocido")
-            date_str = headers.get("date", "")
+            messages = results.get("messages", [])
+            items: list[BriefItem] = []
 
-            if self._should_skip(subject, sender):
-                continue
+            for msg in messages:
+                detail = service.users().messages().get(
+                    userId="me", id=msg["id"], format="metadata",
+                    metadataHeaders=["From", "Subject", "Date"],
+                ).execute()
 
-            sender_email = self._extract_email(sender)
-            priority = "high" if sender_email in self.vip else "medium"
+                headers = {
+                    h["name"].lower(): h["value"]
+                    for h in detail.get("payload", {}).get("headers", [])
+                }
+                subject = headers.get("subject", "(sin asunto)")
+                sender = headers.get("from", "desconocido")
+                date_str = headers.get("date", "")
 
-            items.append(BriefItem(
-                source="gmail",
-                title=subject,
-                subtitle=sender,
-                priority=priority,
-                timestamp=date_str,
-                link=f"https://mail.google.com/mail/u/0/#inbox/{msg['id']}",
-                metadata={"id": msg["id"]},
-            ))
+                if self._should_skip(subject, sender):
+                    continue
 
-        service.close()
+                sender_email = self._extract_email(sender)
+                priority = "high" if sender_email in self.vip else "medium"
+
+                items.append(BriefItem(
+                    source="gmail",
+                    title=subject,
+                    subtitle=sender,
+                    priority=priority,
+                    timestamp=date_str,
+                    link=f"https://mail.google.com/mail/u/0/#inbox/{msg['id']}",
+                    metadata={"id": msg["id"]},
+                ))
+
         return items
 
     def _should_skip(self, subject: str, sender: str) -> bool:

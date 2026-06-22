@@ -17,7 +17,7 @@ class DailySummary:
 
     @property
     def slice_title(self) -> str:
-        emoji = {"gmail": "📬", "calendar": "📅", "tasks": "✅", "chat": "💬"}
+        emoji = {"gmail": "📬", "calendar": "📅", "tasks": "✅", "chat": "💬", "note": "📝"}
         source_counts: dict[str, int] = {}
         for items in self.items.values():
             for item in items:
@@ -102,6 +102,7 @@ def aggregate(
         "calendar": "📅 Calendario",
         "tasks":    "✅ Tareas",
         "chat":     "💬 Chat",
+        "note":     "📝 Notas",
     }
 
     if group_by == "priority":

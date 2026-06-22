@@ -36,6 +36,8 @@ calendar:
 tasks:
   max_results: 20
   include_overdue: true         # show tasks past their due date
+  look_ahead_days: 30           # show future tasks up to N days ahead
+  skip_tasklists: []            # task list titles to ignore (e.g. "Shopping list")
 
 chat:
   days_back: 1                  # how many days back for mentions
